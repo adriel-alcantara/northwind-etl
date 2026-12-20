@@ -1,0 +1,54 @@
+{
+  "variables" : [
+    {
+      "name" : "v_northwind_host",
+      "value" : "localhost",
+      "description" : ""
+    },
+    {
+      "name" : "v_northwind_port",
+      "value" : "55432",
+      "description" : ""
+    },
+    {
+      "name" : "v_northwind_database",
+      "value" : "northwind",
+      "description" : ""
+    },
+    {
+      "name" : "v_northwind_user",
+      "value" : "northwind",
+      "description" : ""
+    },
+    {
+      "name" : "v_northwind_password",
+      "value" : "troque-esta-senha",
+      "description" : ""
+    },
+    {
+      "name" : "v_dw_host",
+      "value" : "localhost",
+      "description" : ""
+    },
+    {
+      "name" : "v_dw_port",
+      "value" : "55433",
+      "description" : ""
+    },
+    {
+      "name" : "v_dw_database",
+      "value" : "dw",
+      "description" : ""
+    },
+    {
+      "name" : "v_dw_user",
+      "value" : "dw",
+      "description" : ""
+    },
+    {
+      "name" : "v_dw_password",
+      "value" : "troque-esta-senha",
+      "description" : ""
+    }
+  ]
+}
