@@ -1,0 +1,51 @@
+version: 2
+
+sources:
+  - name: bronze
+    description: Cópia fiel das tabelas do Northwind, carregada pelo Apache Hop no schema bronze.
+    schema: bronze
+    config:
+      loaded_at_field: dh_carga_bronze
+      freshness:
+        warn_after: {count: 24, period: hour}
+        error_after: {count: 48, period: hour}
+    tables:
+      - name: raw_customers
+        description: Clientes, uma linha por cliente.
+        columns:
+          - name: customer_id
+            description: Código do cliente, com 5 letras.
+            data_tests:
+              - unique
+              - not_null
+
+      - name: raw_orders
+        description: Pedidos de venda, uma linha por pedido.
+        columns:
+          - name: order_id
+            description: Número do pedido.
+            data_tests:
+              - unique
+              - not_null
+
+      - name: raw_order_details
+        description: Itens dos pedidos, uma linha por produto em cada pedido.
+        data_tests:
+          - dbt_utils.unique_combination_of_columns:
+              arguments:
+                combination_of_columns: [order_id, product_id]
+
+      - name: raw_products
+        description: Produtos, uma linha por produto.
+        columns:
+          - name: product_id
+            description: Código do produto.
+            data_tests:
+              - unique
+              - not_null
+          - name: discontinued
+            description: Indicador de produto descontinuado (0 = não, 1 = sim).
+            data_tests:
+              - accepted_values:
+                  arguments:
+                    values: [0, 1]
