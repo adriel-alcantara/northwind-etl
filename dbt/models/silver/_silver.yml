@@ -89,12 +89,21 @@ models:
         description: Data do pedido.
         data_tests:
           - not_null
+          - not_far_future_date
 
       - name: dt_entrega_prevista
         description: Data em que o cliente precisa receber o pedido.
+        data_tests:
+          - not_before_column:
+              arguments:
+                compare_column: dt_pedido
 
       - name: dt_envio
         description: Data de envio do pedido. Nula nos pedidos ainda não enviados.
+        data_tests:
+          - not_before_column:
+              arguments:
+                compare_column: dt_pedido
 
       - name: cd_transportadora
         description: Código da transportadora. O cadastro de transportadoras não faz parte do escopo.
@@ -157,16 +166,22 @@ models:
         description: Preço unitário cobrado no item, que pode ser diferente do preço atual do produto.
         data_tests:
           - not_null
+          - positive_value
 
       - name: qt_vendida
         description: Quantidade vendida do produto no pedido.
         data_tests:
           - not_null
+          - positive_value
 
       - name: pc_desconto
         description: Desconto concedido no item, em fração (0,05 = 5%).
         data_tests:
           - not_null
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 0
+                max_value: 1
 
       - name: dh_carga_silver
         description: Data e hora em que o registro foi gravado na Silver.
@@ -199,6 +214,8 @@ models:
 
       - name: vl_preco_atual
         description: Preço unitário atual do produto no cadastro.
+        data_tests:
+          - positive_value
 
       - name: qt_estoque
         description: Quantidade em estoque.
