@@ -1,0 +1,110 @@
+version: 2
+
+models:
+  - name: audit_nomes_divergentes
+    description: Pedidos em que o nome do destinatário é diferente do nome da empresa no cadastro de clientes, mesmo depois da padronização de texto. A grafia correta é definida pela área de negócio.
+    data_tests:
+      - must_be_empty:
+          config:
+            severity: warn
+    columns:
+      - name: cd_pedido
+        description: Número do pedido (stg_pedidos).
+
+      - name: dt_pedido
+        description: Data do pedido (stg_pedidos).
+
+      - name: cd_cliente
+        description: Código do cliente que fez o pedido (stg_pedidos).
+
+      - name: nm_empresa_cadastro
+        description: Nome da empresa no cadastro de clientes (nm_empresa da stg_clientes).
+
+      - name: nm_destinatario_pedido
+        description: Nome do destinatário informado no pedido (nm_destinatario da stg_pedidos).
+
+  - name: audit_descontos_fora_do_padrao
+    description: Itens com desconto fora das faixas de 5% praticadas, de 0 a 25%. O desconto é mantido na fato, porque foi o praticado na venda.
+    data_tests:
+      - must_be_empty:
+          config:
+            severity: warn
+    columns:
+      - name: cd_pedido
+        description: Número do pedido (stg_itens_pedido).
+
+      - name: dt_pedido
+        description: Data do pedido (stg_pedidos).
+
+      - name: cd_cliente
+        description: Código do cliente que fez o pedido (stg_pedidos).
+
+      - name: nm_empresa
+        description: Nome da empresa cliente (stg_clientes).
+
+      - name: cd_produto
+        description: Código do produto vendido (stg_itens_pedido).
+
+      - name: nm_produto
+        description: Nome do produto (stg_produtos).
+
+      - name: qt_vendida
+        description: Quantidade vendida no item (stg_itens_pedido).
+
+      - name: vl_preco_venda
+        description: Preço unitário praticado no item (vl_preco_unitario da stg_itens_pedido).
+
+      - name: pc_desconto
+        description: "Desconto concedido no item (stg_itens_pedido), em fração: 0,05 = 5%."
+
+  - name: audit_precos_divergentes
+    description: Itens vendidos por um preço diferente do preço atual do produto. É histórico de preço, e não erro, por isso a auditoria não tem teste.
+    columns:
+      - name: cd_pedido
+        description: Número do pedido (stg_itens_pedido).
+
+      - name: dt_pedido
+        description: Data do pedido (stg_pedidos).
+
+      - name: cd_produto
+        description: Código do produto vendido (stg_itens_pedido).
+
+      - name: nm_produto
+        description: Nome do produto (stg_produtos).
+
+      - name: vl_preco_venda
+        description: Preço unitário praticado no item (vl_preco_unitario da stg_itens_pedido).
+
+      - name: vl_preco_cadastro
+        description: Preço unitário atual no cadastro de produtos (vl_preco_atual da stg_produtos).
+
+      - name: vl_diferenca
+        description: "Calculada na auditoria: preço de venda menos preço de cadastro. É negativa quando o item foi vendido abaixo do preço atual."
+
+      - name: pc_diferenca
+        description: "Calculada na auditoria: a diferença sobre o preço de cadastro, em fração: -0,20 = vendido 20% abaixo do preço atual."
+
+  - name: audit_descontinuados_com_compra
+    description: Produtos descontinuados que ainda têm quantidade em pedido de compra ao fornecedor.
+    data_tests:
+      - must_be_empty:
+          config:
+            severity: warn
+    columns:
+      - name: cd_produto
+        description: Código do produto (stg_produtos).
+
+      - name: nm_produto
+        description: Nome do produto (stg_produtos).
+
+      - name: cd_fornecedor
+        description: Código do fornecedor do produto (stg_produtos), com quem a compra em aberto deve ser tratada. O cadastro de fornecedores não faz parte do escopo.
+
+      - name: fl_descontinuado
+        description: Indica se o produto foi descontinuado (stg_produtos). É sempre verdadeiro nesta auditoria.
+
+      - name: qt_estoque
+        description: Quantidade em estoque (stg_produtos).
+
+      - name: qt_pedido_compra
+        description: Quantidade já pedida ao fornecedor e ainda não recebida (stg_produtos).
