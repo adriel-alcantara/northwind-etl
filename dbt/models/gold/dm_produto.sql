@@ -1,5 +1,5 @@
 select
-    cast({{dbt_utils.generate_surrogate_key(['cd_produto'])}} as varchar(32)) as sk_produto,
+    {{generate_sk(['cd_produto'])}} as sk_produto,
     cd_produto,
     nm_produto,
     ds_embalagem,

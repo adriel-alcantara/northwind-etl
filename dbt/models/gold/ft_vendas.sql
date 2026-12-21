@@ -43,8 +43,8 @@ cte_valores as (
 )
 
 select
-    cast({{dbt_utils.generate_surrogate_key(['cd_cliente'])}} as varchar(32)) as sk_cliente,
-    cast({{dbt_utils.generate_surrogate_key(['cd_produto'])}} as varchar(32)) as sk_produto,
+    {{generate_sk(['cd_cliente'])}}                                           as sk_cliente,
+    {{generate_sk(['cd_produto'])}}                                           as sk_produto,
     cd_pedido                                                                 as cd_pedido,
     dt_pedido                                                                 as dt_pedido,
     dt_entrega_prevista                                                       as dt_entrega_prevista,
