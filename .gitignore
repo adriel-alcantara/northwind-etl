@@ -1,0 +1,12 @@
+# Credenciais e configurações locais
+.env
+hop/ambientes/DEV.json
+
+# Python
+.venv/
+
+# dbt: arquivos gerados a cada execução
+dbt/target/
+dbt/dbt_packages/
+dbt/logs/
+logs/
