@@ -2,7 +2,7 @@ version: 2
 
 models:
   - name: stg_clientes
-    description: Clientes, um registro por cliente, com os textos padronizados e o país por extenso.
+    description: Clientes, um registro por cliente, a partir da raw_customers. Os textos são padronizados pela macro normalize_text (sem espaços extras nem acentos, em maiúsculas e com texto vazio como nulo), e os países abreviados passam para o nome por extenso pelo seeds_de_para_paises.
     data_tests:
       - dbt_utils.expression_is_true:
           name: stg_clientes_pais_sem_abreviacao
@@ -12,44 +12,63 @@ models:
             severity: warn
     columns:
       - name: cd_cliente
-        description: Código do cliente, com 5 letras. Identifica o cliente.
+        description: Código do cliente (customer_id na origem), com 5 letras. Identifica o cliente.
         data_tests:
           - unique
           - not_null
+          - normalized_text
 
       - name: nm_empresa
-        description: Nome da empresa cliente. A pessoa de contato fica em nm_contato.
+        description: Nome da empresa cliente (company_name na origem). A pessoa de contato fica em nm_contato.
         data_tests:
           - not_null
+          - normalized_text
 
       - name: nm_contato
-        description: Nome da pessoa de contato no cliente.
+        description: Nome da pessoa de contato na empresa cliente (contact_name na origem).
+        data_tests:
+          - normalized_text
 
       - name: ds_cargo_contato
-        description: Cargo da pessoa de contato.
+        description: Cargo da pessoa de contato (contact_title na origem).
+        data_tests:
+          - normalized_text
 
       - name: ds_endereco
-        description: Endereço do cliente.
+        description: Endereço do cliente, com rua e número (address na origem).
+        data_tests:
+          - normalized_text
 
       - name: nm_cidade
-        description: Cidade do cliente.
+        description: Cidade do cliente (city na origem).
+        data_tests:
+          - normalized_text
 
       - name: nm_regiao
-        description: Região, estado ou província do cliente. Nula nos países cujo endereço não usa região.
+        description: Região, estado ou província do cliente (region na origem), ora com a sigla, ora com o nome, como na origem. Nula nos países cujo endereço não usa região.
+        data_tests:
+          - normalized_text
 
       - name: cd_postal
-        description: Código postal do cliente. Nulo quando a origem não informa.
+        description: Código postal do cliente (postal_code na origem), no formato de cada país. Nulo quando a origem não informa.
+        data_tests:
+          - normalized_text
 
       - name: nm_pais
-        description: País do cliente, por extenso e em inglês. As abreviações UK e USA são trocadas pelo de-para de países.
+        description: País do cliente (country na origem), em inglês e por extenso. As abreviações UK e USA são trocadas pelo seeds_de_para_paises.
         data_tests:
           - not_null
+          - normalized_text
 
       - name: nr_telefone
-        description: Telefone do cliente, no formato da origem.
+        description: Telefone do cliente (phone na origem), no formato de cada país e sem o código do país. Mantido como vem da origem, só com a padronização de texto.
+        data_tests:
+          - normalized_text
 
       - name: nr_fax
-        description: Fax do cliente. Nulo quando o cliente não tem fax.
+        description: Fax do cliente (fax na origem), no mesmo formato do telefone. Nulo quando o cliente não tem fax.
+        data_tests:
+          - normalized_text
 
       - name: dh_carga_silver
         description: Data e hora em que o registro foi gravado na Silver.
@@ -58,7 +77,7 @@ models:
         description: Identificador da execução do dbt que gravou o registro (invocation_id).
 
   - name: stg_pedidos
-    description: Pedidos de venda, um registro por pedido, com os textos padronizados e o país de entrega por extenso.
+    description: Pedidos de venda, um registro por pedido, a partir da raw_orders, com os textos padronizados pela macro normalize_text, o frete convertido de real para decimal(10,2), o país de entrega por extenso pelo seeds_de_para_paises e o indicador de pedido enviado.
     data_tests:
       - dbt_utils.expression_is_true:
           name: stg_pedidos_pais_entrega_sem_abreviacao
@@ -68,84 +87,101 @@ models:
             severity: warn
     columns:
       - name: cd_pedido
-        description: Número do pedido. Identifica o pedido.
+        description: Número do pedido (order_id na origem). Identifica o pedido.
         data_tests:
           - unique
           - not_null
 
       - name: cd_cliente
-        description: Código do cliente que fez o pedido.
+        description: Código do cliente que fez o pedido (customer_id na origem), ligado ao cd_cliente da stg_clientes.
         data_tests:
           - not_null
           - relationships:
               arguments:
                 to: ref('stg_clientes')
                 field: cd_cliente
+          - normalized_text
 
       - name: cd_funcionario
-        description: Código do funcionário responsável pela venda. O cadastro de funcionários não faz parte do escopo.
+        description: Código do funcionário responsável pela venda (employee_id na origem). O cadastro de funcionários não faz parte do escopo.
 
       - name: dt_pedido
-        description: Data do pedido.
+        description: Data em que o pedido foi feito (order_date na origem).
         data_tests:
           - not_null
           - not_far_future_date
 
       - name: dt_entrega_prevista
-        description: Data em que o cliente precisa receber o pedido.
+        description: Data em que o cliente precisa receber o pedido (required_date na origem).
         data_tests:
           - not_before_column:
               arguments:
                 compare_column: dt_pedido
 
       - name: dt_envio
-        description: Data de envio do pedido. Nula nos pedidos ainda não enviados.
+        description: Data de envio do pedido (shipped_date na origem). Nula nos pedidos ainda não enviados.
         data_tests:
           - not_before_column:
               arguments:
                 compare_column: dt_pedido
 
-      - name: cd_transportadora
-        description: Código da transportadora. O cadastro de transportadoras não faz parte do escopo.
-
-      - name: vl_frete
-        description: Valor do frete do pedido.
-
-      - name: nm_destinatario
-        description: Nome do destinatário da entrega.
-
-      - name: ds_endereco_entrega
-        description: Endereço de entrega.
-
-      - name: nm_cidade_entrega
-        description: Cidade de entrega.
-
-      - name: nm_regiao_entrega
-        description: Região, estado ou província de entrega. Nula nos países cujo endereço não usa região.
-
-      - name: cd_postal_entrega
-        description: Código postal de entrega. Nulo quando a origem não informa.
-
-      - name: nm_pais_entrega
-        description: País de entrega, por extenso e em inglês, com o mesmo de-para de países do cliente.
+      - name: fl_enviado
+        description: Indica se o pedido já foi enviado, calculado a partir da data de envio (shipped_date na origem). É verdadeiro quando a data está preenchida e falso nos pedidos ainda não enviados.
         data_tests:
           - not_null
 
+      - name: cd_transportadora
+        description: Código da transportadora que entrega o pedido (ship_via na origem). O cadastro de transportadoras não faz parte do escopo.
+
+      - name: vl_frete
+        description: Valor do frete do pedido (freight na origem), convertido de real para decimal(10,2). Na ft_vendas, é rateado entre os itens do pedido.
+
+      - name: nm_destinatario
+        description: Nome do destinatário da entrega (ship_name na origem), em geral o nome da empresa cliente. Os pedidos em que a grafia difere do cadastro de clientes estão na audit_nomes_divergentes.
+        data_tests:
+          - normalized_text
+
+      - name: ds_endereco_entrega
+        description: Endereço de entrega, com rua e número (ship_address na origem).
+        data_tests:
+          - normalized_text
+
+      - name: nm_cidade_entrega
+        description: Cidade de entrega (ship_city na origem).
+        data_tests:
+          - normalized_text
+
+      - name: nm_regiao_entrega
+        description: Região, estado ou província de entrega (ship_region na origem), ora com a sigla, ora com o nome, como na origem. Nula nos países cujo endereço não usa região.
+        data_tests:
+          - normalized_text
+
+      - name: cd_postal_entrega
+        description: Código postal de entrega (ship_postal_code na origem), no formato de cada país. Nulo quando a origem não informa.
+        data_tests:
+          - normalized_text
+
+      - name: nm_pais_entrega
+        description: País de entrega (ship_country na origem), em inglês e por extenso, com o mesmo de-para de países do cliente.
+        data_tests:
+          - not_null
+          - normalized_text
+
       - name: dh_carga_silver
         description: Data e hora em que o registro foi gravado na Silver.
-        
+
       - name: cd_execucao_dbt
         description: Identificador da execução do dbt que gravou o registro (invocation_id).
 
   - name: stg_itens_pedido
-    description: Itens dos pedidos, um registro por produto em cada pedido.
+    description: Itens dos pedidos, um registro por produto em cada pedido, a partir da raw_order_details, com o preço e o desconto convertidos de real para decimal(10,2).
     data_tests:
       - dbt_utils.unique_combination_of_columns:
           arguments:
             combination_of_columns: [cd_pedido, cd_produto]
     columns:
       - name: cd_pedido
-        description: Número do pedido.
+        description: Número do pedido (order_id na origem), ligado ao cd_pedido da stg_pedidos.
         data_tests:
           - not_null
           - relationships:
@@ -154,7 +190,7 @@ models:
                 field: cd_pedido
 
       - name: cd_produto
-        description: Código do produto vendido.
+        description: Código do produto vendido (product_id na origem), ligado ao cd_produto da stg_produtos.
         data_tests:
           - not_null
           - relationships:
@@ -163,19 +199,19 @@ models:
                 field: cd_produto
 
       - name: vl_preco_unitario
-        description: Preço unitário cobrado no item, que pode ser diferente do preço atual do produto.
+        description: Preço unitário praticado no item (unit_price na origem), convertido de real para decimal(10,2). É o preço da data da venda, que pode ser diferente do preço atual do produto; as diferenças estão na audit_precos_divergentes.
         data_tests:
           - not_null
           - positive_value
 
       - name: qt_vendida
-        description: Quantidade vendida do produto no pedido.
+        description: Quantidade vendida do produto no pedido (quantity na origem).
         data_tests:
           - not_null
           - positive_value
 
       - name: pc_desconto
-        description: Desconto concedido no item, em fração (0,05 = 5%).
+        description: Desconto concedido no item (discount na origem), em fração (0,05 = 5%), convertido de real para decimal(10,2). Os descontos fora das faixas de 5% praticadas estão na audit_descontos_fora_do_padrao.
         data_tests:
           - not_null
           - dbt_utils.accepted_range:
@@ -190,47 +226,50 @@ models:
         description: Identificador da execução do dbt que gravou o registro (invocation_id).
 
   - name: stg_produtos
-    description: Produtos, um registro por produto, com os textos padronizados.
+    description: Produtos, um registro por produto, a partir da raw_products, com os textos padronizados pela macro normalize_text, o preço convertido de real para decimal(10,2) e o indicador de descontinuado como booleano.
     columns:
       - name: cd_produto
-        description: Código do produto. Identifica o produto.
+        description: Código do produto (product_id na origem). Identifica o produto.
         data_tests:
           - unique
           - not_null
 
       - name: nm_produto
-        description: Nome do produto.
+        description: Nome do produto (product_name na origem).
         data_tests:
           - not_null
+          - normalized_text
 
       - name: cd_fornecedor
-        description: Código do fornecedor. O cadastro de fornecedores não faz parte do escopo.
+        description: Código do fornecedor do produto (supplier_id na origem). O cadastro de fornecedores não faz parte do escopo.
 
       - name: cd_categoria
-        description: Código da categoria. O cadastro de categorias não faz parte do escopo.
+        description: Código da categoria do produto (category_id na origem). O cadastro de categorias não faz parte do escopo.
 
       - name: ds_embalagem
-        description: Embalagem ou unidade de venda do produto, como 10 BOXES X 20 BAGS.
+        description: Embalagem ou unidade de venda do produto (quantity_per_unit na origem).
+        data_tests:
+          - normalized_text
 
       - name: vl_preco_atual
-        description: Preço unitário atual do produto no cadastro.
+        description: Preço unitário atual do produto no cadastro (unit_price na origem), convertido de real para decimal(10,2). O preço de cada venda fica no vl_preco_unitario da stg_itens_pedido.
         data_tests:
           - positive_value
 
       - name: qt_estoque
-        description: Quantidade em estoque.
+        description: Quantidade do produto em estoque no momento da carga (units_in_stock na origem).
 
       - name: qt_pedido_compra
-        description: Quantidade já pedida ao fornecedor e ainda não recebida.
+        description: Quantidade já pedida ao fornecedor e ainda não recebida (units_on_order na origem).
 
       - name: qt_ponto_reposicao
-        description: Estoque mínimo a partir do qual o produto deve ser reposto.
+        description: Estoque mínimo a partir do qual o produto deve ser reposto (reorder_level na origem).
 
       - name: fl_descontinuado
-        description: Indica se o produto foi descontinuado.
+        description: Indica se o produto foi descontinuado (discontinued na origem, convertido de 0 e 1 para booleano). Os descontinuados com compra em aberto estão na audit_descontinuados_com_compra.
         data_tests:
           - not_null
-          
+
       - name: dh_carga_silver
         description: Data e hora em que o registro foi gravado na Silver.
 

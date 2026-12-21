@@ -1,3 +1,13 @@
+{#
+    Clientes da raw_customers, com os tratamentos:
+    - textos padronizados pela macro normalize_text, porque a origem tem espaços duplos e acentuação
+      irregular, que fazem o mesmo nome aparecer escrito de formas diferentes;
+    - país por extenso pelo seeds_de_para_paises, porque UK e USA vêm abreviados e os demais países, por extenso;
+    - tipos e tamanhos explícitos, iguais aos da origem;
+    - nulos mantidos em região, código postal e fax, porque representam ausência da informação.
+    O telefone e o fax seguem no formato de cada país, só com a padronização de texto.
+#}
+
 with cte_clientes as (
     select
         cast({{normalize_text('customer_id')}} as varchar(5))    as cd_cliente,

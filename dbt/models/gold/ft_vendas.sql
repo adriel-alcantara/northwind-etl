@@ -1,3 +1,15 @@
+{#
+    Fato de vendas, uma linha por item de pedido, com os dados do pedido trazidos da stg_pedidos:
+    - vl_bruto: preço praticado no item vezes a quantidade;
+    - vl_desconto: valor bruto vezes o percentual de desconto, arredondado em centavos item a item,
+      para que cada linha feche em centavos e a soma das linhas seja o total;
+    - vl_liquido: valor bruto menos o desconto, sem o frete;
+    - vl_frete_rateado: o frete pertence ao pedido e, repetido em cada item, seria multiplicado na soma.
+      Por isso, é dividido igualmente entre os itens, truncado em centavos (trunc), e o primeiro item,
+      pela ordem do código do produto, recebe a diferença, para que a soma dos itens feche com o frete
+      do pedido. O frete de 32,38 do pedido 10248, com 3 itens, fica 10,80 + 10,79 + 10,79.
+#}
+
 with cte_itens as (
     select
         itens.cd_pedido                                                                                 as cd_pedido,
@@ -6,6 +18,7 @@ with cte_itens as (
         pedidos.dt_pedido                                                                               as dt_pedido,
         pedidos.dt_entrega_prevista                                                                     as dt_entrega_prevista,
         pedidos.dt_envio                                                                                as dt_envio,
+        pedidos.fl_enviado                                                                              as fl_enviado,
         itens.qt_vendida                                                                                as qt_vendida,
         itens.vl_preco_unitario                                                                         as vl_preco_unitario,
         itens.pc_desconto                                                                               as pc_desconto,
@@ -49,6 +62,7 @@ select
     dt_pedido                                                                 as dt_pedido,
     dt_entrega_prevista                                                       as dt_entrega_prevista,
     dt_envio                                                                  as dt_envio,
+    fl_enviado                                                                as fl_enviado,
     qt_vendida                                                                as qt_vendida,
     vl_preco_unitario                                                         as vl_preco_unitario,
     pc_desconto                                                               as pc_desconto,

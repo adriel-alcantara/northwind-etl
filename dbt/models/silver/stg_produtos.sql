@@ -1,3 +1,12 @@
+{#
+    Produtos da raw_products, com os tratamentos:
+    - textos padronizados pela macro normalize_text, como na stg_clientes;
+    - preço atual convertido de real para decimal(10,2), como nos itens dos pedidos;
+    - indicador de descontinuado convertido de 0 e 1 para booleano; o teste accepted_values da source
+      garante que não chega outro valor.
+    O produto descontinuado com compra em aberto é mantido e listado na audit_descontinuados_com_compra.
+#}
+
 select
     cast(product_id as integer)                                  as cd_produto,
     cast({{normalize_text('product_name')}} as varchar(40))      as nm_produto,

@@ -2,7 +2,7 @@ version: 2
 
 models:
   - name: dm_cliente
-    description: Dimensão de clientes, um registro por cliente, com os atributos descritivos da Silver. Inclui os clientes sem pedidos.
+    description: Dimensão de clientes, um registro por cliente, com os atributos descritivos da stg_clientes. Inclui os clientes sem pedidos.
     columns:
       - name: sk_cliente
         description: Chave substituta do cliente, gerada por hash (md5) do código do cliente. Liga a dimensão à fato.
@@ -20,13 +20,13 @@ models:
         description: Nome da empresa cliente. A pessoa de contato fica em nm_contato.
 
       - name: nm_contato
-        description: Nome da pessoa de contato no cliente.
+        description: Nome da pessoa de contato na empresa cliente.
 
       - name: ds_cargo_contato
         description: Cargo da pessoa de contato.
 
       - name: ds_endereco
-        description: Endereço do cliente.
+        description: Endereço do cliente, com rua e número.
 
       - name: nm_cidade
         description: Cidade do cliente.
@@ -35,16 +35,16 @@ models:
         description: Região, estado ou província do cliente. Nula nos países cujo endereço não usa região.
 
       - name: cd_postal
-        description: Código postal do cliente. Nulo quando a origem não informa.
+        description: Código postal do cliente, no formato de cada país. Nulo quando a origem não informa.
 
       - name: nm_pais
-        description: País do cliente, por extenso e em inglês.
+        description: País do cliente, em inglês e por extenso.
 
       - name: nr_telefone
-        description: Telefone do cliente, no formato do país.
+        description: Telefone do cliente, no formato de cada país e sem o código do país.
 
       - name: nr_fax
-        description: Fax do cliente. Nulo quando o cliente não tem fax.
+        description: Fax do cliente, no mesmo formato do telefone. Nulo quando o cliente não tem fax.
 
       - name: dh_carga_gold
         description: Data e hora em que o registro foi gravado na Gold.
@@ -53,7 +53,7 @@ models:
         description: Identificador da execução do dbt que gravou o registro (invocation_id).
 
   - name: dm_produto
-    description: Dimensão de produtos, um registro por produto, com os atributos descritivos da Silver.
+    description: Dimensão de produtos, um registro por produto, com os atributos descritivos e o preço atual da stg_produtos. As quantidades de estoque e os códigos de fornecedor e de categoria ficam só na Silver.
     columns:
       - name: sk_produto
         description: Chave substituta do produto, gerada por hash (md5) do código do produto. Liga a dimensão à fato.
@@ -71,13 +71,13 @@ models:
         description: Nome do produto.
 
       - name: ds_embalagem
-        description: Embalagem ou unidade de venda do produto, como 10 BOXES X 20 BAGS.
+        description: Embalagem ou unidade de venda do produto. A quantidade vendida da fato é contada nessa unidade.
 
       - name: vl_preco_atual
         description: Preço unitário atual do produto no cadastro. O preço praticado em cada venda compõe o valor bruto da fato.
 
       - name: fl_descontinuado
-        description: Indica se o produto foi descontinuado.
+        description: Indica se o produto foi descontinuado. O produto descontinuado continua na dimensão, porque tem vendas no histórico.
 
       - name: dh_carga_gold
         description: Data e hora em que o registro foi gravado na Gold.
@@ -86,61 +86,61 @@ models:
         description: Identificador da execução do dbt que gravou o registro (invocation_id).
 
   - name: dm_calendario
-    description: Calendário, um registro por dia, do primeiro pedido à última entrega prevista. Gerado no dbt, sem tabela de origem.
+    description: Calendário, um registro por dia, do primeiro pedido à última entrega prevista. Gerado no dbt, sem tabela de origem, com os nomes de mês e de dia em português.
     columns:
       - name: sk_data
-        description: Data. Chave da dimensão, ligada à data do pedido na fato.
+        description: Data, um registro por dia. Chave da dimensão, ligada às datas do pedido, de entrega prevista e de envio da fato.
         data_tests:
           - unique
           - not_null
 
       - name: nr_ano
-        description: Ano.
+        description: Ano da data, com 4 dígitos.
 
       - name: nr_trimestre
         description: Trimestre do ano, de 1 a 4.
 
       - name: nr_mes
-        description: Mês, de 1 a 12.
+        description: Número do mês, de 1 (janeiro) a 12 (dezembro). Usado para ordenar o nome do mês.
 
       - name: nr_dia
-        description: Dia do mês.
+        description: Dia do mês, de 1 a 31.
 
       - name: nr_dia_semana
-        description: Dia da semana, de 1 (domingo) a 7 (sábado).
+        description: Dia da semana, de 1 (domingo) a 7 (sábado). Usado para ordenar o nome do dia.
 
       - name: nr_ano_mes
-        description: Ano e mês no formato aaaamm, como 199607.
+        description: Ano e mês no formato aaaamm. Usado para ordenar e filtrar por mês.
 
       - name: nr_ano_mes_dia
-        description: Data no formato aaaammdd, como 19960704.
+        description: Data no formato aaaammdd.
 
       - name: ds_mes
-        description: Nome do mês, como Julho.
+        description: Nome do mês em português, por extenso.
 
       - name: sg_mes
-        description: Sigla do mês, como Jul.
+        description: Sigla do mês em português, com 3 letras.
 
       - name: ds_mes_ano
-        description: Sigla do mês e ano, como Jul/1996.
+        description: Sigla do mês e ano, separados por barra. Para ordenar, use nr_ano_mes.
 
       - name: ds_dia_semana
-        description: Nome do dia da semana, como Quinta.
+        description: Nome do dia da semana em português, por extenso.
 
       - name: sg_dia_semana
-        description: Sigla do dia da semana, como Qui.
+        description: Sigla do dia da semana em português, com 3 letras.
 
       - name: ds_dia_mes
-        description: Dia e sigla do mês, como 04/Jul.
+        description: Dia, com 2 dígitos, e sigla do mês, separados por barra e sem o ano.
 
       - name: ds_data_dia_semana
-        description: Data com a sigla do dia da semana, como 04/07/1996 (Qui).
+        description: Data no formato dd/mm/aaaa, seguida da sigla do dia da semana entre parênteses.
 
       - name: fl_fim_de_semana
         description: Indica se o dia é sábado ou domingo.
 
       - name: ds_dia_util
-        description: Dia Útil ou Fim de Semana.
+        description: Classificação do dia para exibição, Dia Útil ou Fim de Semana. Os feriados não são considerados.
 
       - name: dh_carga_gold
         description: Data e hora em que o registro foi gravado na Gold.
@@ -149,14 +149,14 @@ models:
         description: Identificador da execução do dbt que gravou o registro (invocation_id).
 
   - name: ft_vendas
-    description: Fato de vendas no grão de item de pedido, ou seja, um registro por produto em cada pedido.
+    description: Fato de vendas no grão de item de pedido, ou seja, um registro por produto em cada pedido. Liga-se à dm_cliente, à dm_produto e à dm_calendario e traz a quantidade, os valores bruto, de desconto e líquido e o frete rateado, em decimal(10,2).
     data_tests:
       - dbt_utils.unique_combination_of_columns:
           arguments:
             combination_of_columns: [cd_pedido, sk_produto]
     columns:
       - name: sk_cliente
-        description: Chave do cliente que fez o pedido.
+        description: Chave do cliente que fez o pedido, ligada à dm_cliente. Gerada pela macro generate_sk a partir do código do cliente do pedido.
         data_tests:
           - not_null
           - relationships:
@@ -165,7 +165,7 @@ models:
                 field: sk_cliente
 
       - name: sk_produto
-        description: Chave do produto vendido.
+        description: Chave do produto vendido, ligada à dm_produto. Gerada pela macro generate_sk a partir do código do produto do item.
         data_tests:
           - not_null
           - relationships:
@@ -204,8 +204,13 @@ models:
                 to: ref('dm_calendario')
                 field: sk_data
 
+      - name: fl_enviado
+        description: Indica se o pedido já foi enviado, trazido da stg_pedidos. É falso nos pedidos ainda não enviados, que têm a data de envio nula.
+        data_tests:
+          - not_null
+
       - name: qt_vendida
-        description: Quantidade vendida do produto no pedido.
+        description: Quantidade vendida do produto no pedido, na unidade de venda do produto (ds_embalagem da dm_produto).
         data_tests:
           - not_null
 
@@ -220,7 +225,7 @@ models:
           - not_null
 
       - name: vl_bruto
-        description: Valor bruto do item, preço unitário vezes a quantidade.
+        description: Valor bruto do item, preço unitário praticado vezes a quantidade.
         data_tests:
           - not_null
 
@@ -240,7 +245,7 @@ models:
           - not_null
 
       - name: vl_liquido_com_frete
-        description: Valor líquido do item somado ao frete rateado.
+        description: Valor líquido do item somado ao frete rateado, ou seja, o valor do item com a sua parte do frete do pedido.
         data_tests:
           - not_null
 

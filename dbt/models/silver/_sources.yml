@@ -2,7 +2,7 @@ version: 2
 
 sources:
   - name: bronze
-    description: Cópia fiel das tabelas do Northwind, carregada pelo Apache Hop no schema bronze.
+    description: Cópia fiel das tabelas do Northwind, carregada pelo Apache Hop no schema bronze, sem regra de negócio. A cada carga, as tabelas são recriadas com os nomes e os tipos da origem, mas sem chave primária nem restrição de nulo, e recebem a coluna dh_carga_bronze. Por isso, a unicidade e o preenchimento das chaves são verificados pelos testes das sources.
     schema: bronze
     config:
       loaded_at_field: dh_carga_bronze
@@ -11,50 +11,174 @@ sources:
         error_after: {count: 48, period: hour}
     tables:
       - name: raw_customers
-        description: Clientes, uma linha por cliente.
+        description: Cadastro de clientes (customers na origem), uma linha por cliente. O cliente é uma empresa, com uma pessoa de contato.
         columns:
           - name: customer_id
-            description: Código do cliente, com 5 letras.
+            description: Código do cliente, com 5 letras. Chave da tabela.
             data_tests:
               - unique
               - not_null
+
+          - name: company_name
+            description: Nome da empresa cliente. Alguns nomes têm espaços duplos.
+
+          - name: contact_name
+            description: Nome da pessoa de contato na empresa cliente.
+
+          - name: contact_title
+            description: Cargo da pessoa de contato.
+
+          - name: address
+            description: Endereço do cliente, com rua e número. Alguns endereços têm espaços duplos.
+
+          - name: city
+            description: Cidade do cliente. A acentuação é irregular entre os registros, com cidades acentuadas e outras sem acento.
+
+          - name: region
+            description: Região, estado ou província, ora com a sigla, ora com o nome. Nula quando o endereço não usa região.
+
+          - name: postal_code
+            description: Código postal, no formato de cada país. Nulo quando não informado.
+
+          - name: country
+            description: País do cliente, em inglês e por extenso, exceto UK e USA, que vêm abreviados.
+
+          - name: phone
+            description: Telefone do cliente, no formato de cada país e sem o código do país.
+
+          - name: fax
+            description: Fax do cliente, no mesmo formato do telefone. Nulo quando o cliente não tem fax.
+
+          - name: dh_carga_bronze
+            description: Data e hora de início da carga da tabela, gravada pelo Hop e igual em todas as linhas de uma carga. Não existe na origem. O dbt source freshness usa esta coluna para medir a idade da carga.
 
       - name: raw_orders
-        description: Pedidos de venda, uma linha por pedido.
+        description: Pedidos de venda (orders na origem), uma linha por pedido, com as datas, o frete e o endereço de entrega.
         columns:
           - name: order_id
-            description: Número do pedido.
+            description: Número do pedido. Chave da tabela.
             data_tests:
               - unique
               - not_null
 
+          - name: customer_id
+            description: Código do cliente que fez o pedido, ligado ao customer_id de raw_customers.
+
+          - name: employee_id
+            description: Código do funcionário responsável pela venda. A tabela de funcionários (employees) não faz parte da carga.
+
+          - name: order_date
+            description: Data em que o pedido foi feito.
+
+          - name: required_date
+            description: Data em que o cliente precisa receber o pedido.
+
+          - name: shipped_date
+            description: Data de envio do pedido. Nula nos pedidos ainda não enviados.
+
+          - name: ship_via
+            description: Código da transportadora que entrega o pedido. A tabela de transportadoras (shippers) não faz parte da carga.
+
+          - name: freight
+            description: Valor do frete do pedido, em ponto flutuante (real), com até duas casas decimais.
+            data_tests:
+              - max_decimal_places
+
+          - name: ship_name
+            description: Nome do destinatário da entrega, em geral o nome da empresa cliente. Em alguns pedidos, a grafia é diferente da do cadastro de clientes.
+
+          - name: ship_address
+            description: Endereço de entrega, com rua e número. Alguns endereços têm espaços duplos.
+
+          - name: ship_city
+            description: Cidade de entrega, com a mesma acentuação irregular do cadastro de clientes.
+
+          - name: ship_region
+            description: Região, estado ou província de entrega, ora com a sigla, ora com o nome. Nula quando o endereço não usa região.
+
+          - name: ship_postal_code
+            description: Código postal de entrega, no formato de cada país. Nulo quando não informado.
+
+          - name: ship_country
+            description: País de entrega, em inglês e por extenso, exceto UK e USA, que vêm abreviados.
+
+          - name: dh_carga_bronze
+            description: Data e hora de início da carga da tabela, gravada pelo Hop e igual em todas as linhas de uma carga. Não existe na origem. O dbt source freshness usa esta coluna para medir a idade da carga.
+
       - name: raw_order_details
-        description: Itens dos pedidos, uma linha por produto em cada pedido.
+        description: Itens dos pedidos (order_details na origem), uma linha por produto em cada pedido, com o preço praticado, a quantidade e o desconto.
         data_tests:
           - dbt_utils.unique_combination_of_columns:
               arguments:
                 combination_of_columns: [order_id, product_id]
         columns:
           - name: order_id
-            description: Número do pedido.
-            data_tests:
-              - not_null
-          - name: product_id
-            description: Código do produto.
+            description: Número do pedido, ligado ao order_id de raw_orders. Com product_id, forma a chave da tabela.
             data_tests:
               - not_null
 
+          - name: product_id
+            description: Código do produto vendido, ligado ao product_id de raw_products. Com order_id, forma a chave da tabela.
+            data_tests:
+              - not_null
+
+          - name: unit_price
+            description: Preço unitário praticado na venda, em ponto flutuante (real), com até duas casas decimais. Pode ser diferente do preço atual do produto, em raw_products.
+            data_tests:
+              - max_decimal_places
+
+          - name: quantity
+            description: Quantidade vendida do produto no pedido.
+
+          - name: discount
+            description: Desconto concedido no item, em fração (0,05 = 5%), em ponto flutuante (real), com até duas casas decimais.
+            data_tests:
+              - max_decimal_places
+
+          - name: dh_carga_bronze
+            description: Data e hora de início da carga da tabela, gravada pelo Hop e igual em todas as linhas de uma carga. Não existe na origem. O dbt source freshness usa esta coluna para medir a idade da carga.
+
       - name: raw_products
-        description: Produtos, uma linha por produto.
+        description: Cadastro de produtos (products na origem), uma linha por produto, com o preço atual e as quantidades de estoque.
         columns:
           - name: product_id
-            description: Código do produto.
+            description: Código do produto. Chave da tabela.
             data_tests:
               - unique
               - not_null
+
+          - name: product_name
+            description: Nome do produto.
+
+          - name: supplier_id
+            description: Código do fornecedor do produto. A tabela de fornecedores (suppliers) não faz parte da carga.
+
+          - name: category_id
+            description: Código da categoria do produto. A tabela de categorias (categories) não faz parte da carga.
+
+          - name: quantity_per_unit
+            description: Embalagem ou unidade de venda do produto. Alguns valores têm espaços duplos.
+
+          - name: unit_price
+            description: Preço unitário atual do produto, em ponto flutuante (real), com até duas casas decimais.
+            data_tests:
+              - max_decimal_places
+
+          - name: units_in_stock
+            description: Quantidade em estoque no momento da carga.
+
+          - name: units_on_order
+            description: Quantidade já pedida ao fornecedor e ainda não recebida.
+
+          - name: reorder_level
+            description: Estoque mínimo a partir do qual o produto deve ser reposto.
+
           - name: discontinued
-            description: Indicador de produto descontinuado (0 = não, 1 = sim).
+            description: Indicador de produto descontinuado, em número inteiro (0 = não, 1 = sim).
             data_tests:
               - accepted_values:
                   arguments:
                     values: [0, 1]
+
+          - name: dh_carga_bronze
+            description: Data e hora de início da carga da tabela, gravada pelo Hop e igual em todas as linhas de uma carga. Não existe na origem. O dbt source freshness usa esta coluna para medir a idade da carga.
