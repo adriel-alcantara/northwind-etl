@@ -17,8 +17,8 @@ models:
           - unique
           - not_null
 
-      - name: nm_cliente
-        description: Nome da empresa cliente.
+      - name: nm_empresa
+        description: Nome da empresa cliente. A pessoa de contato fica em nm_contato.
         data_tests:
           - not_null
 

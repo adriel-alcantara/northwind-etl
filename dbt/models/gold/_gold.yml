@@ -1,0 +1,251 @@
+version: 2
+
+models:
+  - name: dm_cliente
+    description: Dimensão de clientes, um registro por cliente, com os atributos descritivos da Silver. Inclui os clientes sem pedidos.
+    columns:
+      - name: sk_cliente
+        description: Chave substituta do cliente, gerada por hash (md5) do código do cliente. Liga a dimensão à fato.
+        data_tests:
+          - unique
+          - not_null
+
+      - name: cd_cliente
+        description: Código do cliente na origem, com 5 letras.
+        data_tests:
+          - unique
+          - not_null
+
+      - name: nm_empresa
+        description: Nome da empresa cliente. A pessoa de contato fica em nm_contato.
+
+      - name: nm_contato
+        description: Nome da pessoa de contato no cliente.
+
+      - name: ds_cargo_contato
+        description: Cargo da pessoa de contato.
+
+      - name: ds_endereco
+        description: Endereço do cliente.
+
+      - name: nm_cidade
+        description: Cidade do cliente.
+
+      - name: nm_regiao
+        description: Região, estado ou província do cliente. Nula nos países cujo endereço não usa região.
+
+      - name: cd_postal
+        description: Código postal do cliente. Nulo quando a origem não informa.
+
+      - name: nm_pais
+        description: País do cliente, por extenso e em inglês.
+
+      - name: nr_telefone
+        description: Telefone do cliente, no formato do país.
+
+      - name: nr_fax
+        description: Fax do cliente. Nulo quando o cliente não tem fax.
+
+      - name: dh_carga_gold
+        description: Data e hora em que o registro foi gravado na Gold.
+
+      - name: cd_execucao_dbt
+        description: Identificador da execução do dbt que gravou o registro (invocation_id).
+
+  - name: dm_produto
+    description: Dimensão de produtos, um registro por produto, com os atributos descritivos da Silver.
+    columns:
+      - name: sk_produto
+        description: Chave substituta do produto, gerada por hash (md5) do código do produto. Liga a dimensão à fato.
+        data_tests:
+          - unique
+          - not_null
+
+      - name: cd_produto
+        description: Código do produto na origem.
+        data_tests:
+          - unique
+          - not_null
+
+      - name: nm_produto
+        description: Nome do produto.
+
+      - name: ds_embalagem
+        description: Embalagem ou unidade de venda do produto, como 10 BOXES X 20 BAGS.
+
+      - name: vl_preco_atual
+        description: Preço unitário atual do produto no cadastro. O preço praticado em cada venda compõe o valor bruto da fato.
+
+      - name: fl_descontinuado
+        description: Indica se o produto foi descontinuado.
+
+      - name: dh_carga_gold
+        description: Data e hora em que o registro foi gravado na Gold.
+
+      - name: cd_execucao_dbt
+        description: Identificador da execução do dbt que gravou o registro (invocation_id).
+
+  - name: dm_calendario
+    description: Calendário, um registro por dia, do primeiro pedido à última entrega prevista. Gerado no dbt, sem tabela de origem.
+    columns:
+      - name: sk_data
+        description: Data. Chave da dimensão, ligada à data do pedido na fato.
+        data_tests:
+          - unique
+          - not_null
+
+      - name: nr_ano
+        description: Ano.
+
+      - name: nr_trimestre
+        description: Trimestre do ano, de 1 a 4.
+
+      - name: nr_mes
+        description: Mês, de 1 a 12.
+
+      - name: nr_dia
+        description: Dia do mês.
+
+      - name: nr_dia_semana
+        description: Dia da semana, de 1 (domingo) a 7 (sábado).
+
+      - name: nr_ano_mes
+        description: Ano e mês no formato aaaamm, como 199607.
+
+      - name: nr_ano_mes_dia
+        description: Data no formato aaaammdd, como 19960704.
+
+      - name: ds_mes
+        description: Nome do mês, como Julho.
+
+      - name: sg_mes
+        description: Sigla do mês, como Jul.
+
+      - name: ds_mes_ano
+        description: Sigla do mês e ano, como Jul/1996.
+
+      - name: ds_dia_semana
+        description: Nome do dia da semana, como Quinta.
+
+      - name: sg_dia_semana
+        description: Sigla do dia da semana, como Qui.
+
+      - name: ds_dia_mes
+        description: Dia e sigla do mês, como 04/Jul.
+
+      - name: ds_data_dia_semana
+        description: Data com a sigla do dia da semana, como 04/07/1996 (Qui).
+
+      - name: fl_fim_de_semana
+        description: Indica se o dia é sábado ou domingo.
+
+      - name: ds_dia_util
+        description: Dia Útil ou Fim de Semana.
+
+      - name: dh_carga_gold
+        description: Data e hora em que o registro foi gravado na Gold.
+
+      - name: cd_execucao_dbt
+        description: Identificador da execução do dbt que gravou o registro (invocation_id).
+
+  - name: ft_vendas
+    description: Fato de vendas no grão de item de pedido, ou seja, um registro por produto em cada pedido.
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [cd_pedido, sk_produto]
+    columns:
+      - name: sk_cliente
+        description: Chave do cliente que fez o pedido.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dm_cliente')
+                field: sk_cliente
+
+      - name: sk_produto
+        description: Chave do produto vendido.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dm_produto')
+                field: sk_produto
+
+      - name: cd_pedido
+        description: Número do pedido, mantido na fato para contar pedidos (dimensão degenerada).
+        data_tests:
+          - not_null
+
+      - name: dt_pedido
+        description: Data do pedido. Liga a fato à dm_calendario e é a data usada por padrão nas análises de vendas.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dm_calendario')
+                field: sk_data
+
+      - name: dt_entrega_prevista
+        description: Data em que o cliente precisa receber o pedido. Também liga a fato à dm_calendario.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dm_calendario')
+                field: sk_data
+
+      - name: dt_envio
+        description: Data de envio do pedido. Também liga a fato à dm_calendario. Nula nos pedidos ainda não enviados.
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('dm_calendario')
+                field: sk_data
+
+      - name: qt_vendida
+        description: Quantidade vendida do produto no pedido.
+        data_tests:
+          - not_null
+
+      - name: vl_preco_unitario
+        description: Preço unitário praticado na venda, que pode ser diferente do preço atual do produto. Não deve ser somado.
+        data_tests:
+          - not_null
+
+      - name: pc_desconto
+        description: Percentual de desconto do item, em fração (0,05 = 5%). Não deve ser somado.
+        data_tests:
+          - not_null
+
+      - name: vl_bruto
+        description: Valor bruto do item, preço unitário vezes a quantidade.
+        data_tests:
+          - not_null
+
+      - name: vl_desconto
+        description: Valor do desconto do item, valor bruto vezes o percentual de desconto, arredondado em centavos.
+        data_tests:
+          - not_null
+
+      - name: vl_liquido
+        description: Valor líquido do item, valor bruto menos o desconto, sem o frete.
+        data_tests:
+          - not_null
+
+      - name: vl_frete_rateado
+        description: Parte do frete do pedido atribuída ao item. O frete é dividido igualmente entre os itens, truncado em centavos, e o item de menor código de produto recebe a diferença, para que a soma dos itens feche com o frete do pedido.
+        data_tests:
+          - not_null
+
+      - name: vl_liquido_com_frete
+        description: Valor líquido do item somado ao frete rateado.
+        data_tests:
+          - not_null
+
+      - name: dh_carga_gold
+        description: Data e hora em que o registro foi gravado na Gold.
+
+      - name: cd_execucao_dbt
+        description: Identificador da execução do dbt que gravou o registro (invocation_id).

@@ -1,7 +1,7 @@
 with cte_clientes as (
     select
         cast({{normalize_text('customer_id')}} as varchar(5))    as cd_cliente,
-        cast({{normalize_text('company_name')}} as varchar(40))  as nm_cliente,
+        cast({{normalize_text('company_name')}} as varchar(40))  as nm_empresa,
         cast({{normalize_text('contact_name')}} as varchar(30))  as nm_contato,
         cast({{normalize_text('contact_title')}} as varchar(30)) as ds_cargo_contato,
         cast({{normalize_text('address')}} as varchar(60))       as ds_endereco,
@@ -24,7 +24,7 @@ cte_de_para_paises as (
 
 select
     clientes.cd_cliente,
-    clientes.nm_cliente,
+    clientes.nm_empresa,
     clientes.nm_contato,
     clientes.ds_cargo_contato,
     clientes.ds_endereco,
