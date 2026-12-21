@@ -1,0 +1,221 @@
+version: 2
+
+models:
+  - name: stg_clientes
+    description: Clientes, um registro por cliente, com os textos padronizados e o país por extenso.
+    data_tests:
+      - dbt_utils.expression_is_true:
+          name: stg_clientes_pais_sem_abreviacao
+          arguments:
+            expression: "length(nm_pais) > 3"
+          config:
+            severity: warn
+    columns:
+      - name: cd_cliente
+        description: Código do cliente, com 5 letras. Identifica o cliente.
+        data_tests:
+          - unique
+          - not_null
+
+      - name: nm_cliente
+        description: Nome da empresa cliente.
+        data_tests:
+          - not_null
+
+      - name: nm_contato
+        description: Nome da pessoa de contato no cliente.
+
+      - name: ds_cargo_contato
+        description: Cargo da pessoa de contato.
+
+      - name: ds_endereco
+        description: Endereço do cliente.
+
+      - name: nm_cidade
+        description: Cidade do cliente.
+
+      - name: nm_regiao
+        description: Região, estado ou província do cliente. Nula nos países cujo endereço não usa região.
+
+      - name: cd_postal
+        description: Código postal do cliente. Nulo quando a origem não informa.
+
+      - name: nm_pais
+        description: País do cliente, por extenso e em inglês. As abreviações UK e USA são trocadas pelo de-para de países.
+        data_tests:
+          - not_null
+
+      - name: nr_telefone
+        description: Telefone do cliente, no formato da origem.
+
+      - name: nr_fax
+        description: Fax do cliente. Nulo quando o cliente não tem fax.
+
+      - name: dh_carga_silver
+        description: Data e hora em que o registro foi gravado na Silver.
+
+      - name: cd_execucao_dbt
+        description: Identificador da execução do dbt que gravou o registro (invocation_id).
+
+  - name: stg_pedidos
+    description: Pedidos de venda, um registro por pedido, com os textos padronizados e o país de entrega por extenso.
+    data_tests:
+      - dbt_utils.expression_is_true:
+          name: stg_pedidos_pais_entrega_sem_abreviacao
+          arguments:
+            expression: "length(nm_pais_entrega) > 3"
+          config:
+            severity: warn
+    columns:
+      - name: cd_pedido
+        description: Número do pedido. Identifica o pedido.
+        data_tests:
+          - unique
+          - not_null
+
+      - name: cd_cliente
+        description: Código do cliente que fez o pedido.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_clientes')
+                field: cd_cliente
+
+      - name: cd_funcionario
+        description: Código do funcionário responsável pela venda. O cadastro de funcionários não faz parte do escopo.
+
+      - name: dt_pedido
+        description: Data do pedido.
+        data_tests:
+          - not_null
+
+      - name: dt_entrega_prevista
+        description: Data em que o cliente precisa receber o pedido.
+
+      - name: dt_envio
+        description: Data de envio do pedido. Nula nos pedidos ainda não enviados.
+
+      - name: cd_transportadora
+        description: Código da transportadora. O cadastro de transportadoras não faz parte do escopo.
+
+      - name: vl_frete
+        description: Valor do frete do pedido.
+
+      - name: nm_destinatario
+        description: Nome do destinatário da entrega.
+
+      - name: ds_endereco_entrega
+        description: Endereço de entrega.
+
+      - name: nm_cidade_entrega
+        description: Cidade de entrega.
+
+      - name: nm_regiao_entrega
+        description: Região, estado ou província de entrega. Nula nos países cujo endereço não usa região.
+
+      - name: cd_postal_entrega
+        description: Código postal de entrega. Nulo quando a origem não informa.
+
+      - name: nm_pais_entrega
+        description: País de entrega, por extenso e em inglês, com o mesmo de-para de países do cliente.
+        data_tests:
+          - not_null
+
+      - name: dh_carga_silver
+        description: Data e hora em que o registro foi gravado na Silver.
+        
+      - name: cd_execucao_dbt
+        description: Identificador da execução do dbt que gravou o registro (invocation_id).
+
+  - name: stg_itens_pedido
+    description: Itens dos pedidos, um registro por produto em cada pedido.
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [cd_pedido, cd_produto]
+    columns:
+      - name: cd_pedido
+        description: Número do pedido.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_pedidos')
+                field: cd_pedido
+
+      - name: cd_produto
+        description: Código do produto vendido.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_produtos')
+                field: cd_produto
+
+      - name: vl_preco_unitario
+        description: Preço unitário cobrado no item, que pode ser diferente do preço atual do produto.
+        data_tests:
+          - not_null
+
+      - name: qt_vendida
+        description: Quantidade vendida do produto no pedido.
+        data_tests:
+          - not_null
+
+      - name: pc_desconto
+        description: Desconto concedido no item, em fração (0,05 = 5%).
+        data_tests:
+          - not_null
+
+      - name: dh_carga_silver
+        description: Data e hora em que o registro foi gravado na Silver.
+
+      - name: cd_execucao_dbt
+        description: Identificador da execução do dbt que gravou o registro (invocation_id).
+
+  - name: stg_produtos
+    description: Produtos, um registro por produto, com os textos padronizados.
+    columns:
+      - name: cd_produto
+        description: Código do produto. Identifica o produto.
+        data_tests:
+          - unique
+          - not_null
+
+      - name: nm_produto
+        description: Nome do produto.
+        data_tests:
+          - not_null
+
+      - name: cd_fornecedor
+        description: Código do fornecedor. O cadastro de fornecedores não faz parte do escopo.
+
+      - name: cd_categoria
+        description: Código da categoria. O cadastro de categorias não faz parte do escopo.
+
+      - name: ds_embalagem
+        description: Embalagem ou unidade de venda do produto, como 10 BOXES X 20 BAGS.
+
+      - name: vl_preco_atual
+        description: Preço unitário atual do produto no cadastro.
+
+      - name: qt_estoque
+        description: Quantidade em estoque.
+
+      - name: qt_pedido_compra
+        description: Quantidade já pedida ao fornecedor e ainda não recebida.
+
+      - name: qt_ponto_reposicao
+        description: Estoque mínimo a partir do qual o produto deve ser reposto.
+
+      - name: fl_descontinuado
+        description: Indica se o produto foi descontinuado.
+        data_tests:
+          - not_null
+          
+      - name: dh_carga_silver
+        description: Data e hora em que o registro foi gravado na Silver.
+
+      - name: cd_execucao_dbt
+        description: Identificador da execução do dbt que gravou o registro (invocation_id).

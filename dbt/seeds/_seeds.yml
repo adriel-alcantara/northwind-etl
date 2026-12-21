@@ -1,0 +1,20 @@
+version: 2
+
+seeds:
+  - name: seeds_de_para_paises
+    description: De-para dos países que chegam abreviados da origem para o nome por extenso, em inglês. Os países fora da lista seguem como vêm da origem.
+    config:
+      column_types:
+        nm_pais_origem: varchar(15)
+        nm_pais: varchar(15)
+    columns:
+      - name: nm_pais_origem
+        description: País como chega da origem, já padronizado pela macro normalize_text.
+        data_tests:
+          - unique
+          - not_null
+          
+      - name: nm_pais
+        description: Nome do país por extenso, em inglês.
+        data_tests:
+          - not_null
