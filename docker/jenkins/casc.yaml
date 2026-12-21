@@ -1,0 +1,51 @@
+# Configuração do Jenkins como código (plugin Configuration as Code).
+# Os valores ${...} vêm das variáveis de ambiente do contêiner, definidas no docker-compose.yml a partir do .env.
+jenkins:
+  systemMessage: "Pipeline Northwind: ingestão na Bronze (Hop), testes das sources, Silver e Gold (dbt) e documentação."
+  numExecutors: 1
+  mode: NORMAL
+  securityRealm:
+    local:
+      allowsSignup: false
+      users:
+        - id: "${JENKINS_ADMIN_USER}"
+          password: "${JENKINS_ADMIN_PASSWORD}"
+  authorizationStrategy:
+    loggedInUsersCanDoAnything:
+      allowAnonymousRead: false
+  # Visões: a padrão, com todos os jobs, e o calendário com as execuções passadas e as agendadas (plugin Calendar View)
+  views:
+    - all:
+        name: "all"
+    - calendar:
+        name: "Calendário"
+        jobNames:
+          - "northwind-etl"
+
+unclassified:
+  location:
+    url: "http://localhost:${JENKINS_PORT}/"
+
+# O job roda o Jenkinsfile do repositório, copiado para a imagem (docker/jenkins/Dockerfile).
+# Não usa o plugin git, que não lê repositórios SHA-256: a etapa Checkout do Jenkinsfile clona a main com o git de linha de comando.
+jobs:
+  - script: |
+      pipelineJob('northwind-etl') {
+        description('Pipeline completo: ingestão na Bronze com o Hop, testes das sources, construção da Silver e da Gold com o dbt e geração da documentação.')
+        properties {
+          pipelineTriggers {
+            triggers {
+              cron {
+                // De hora em hora, das 6h às 18h, de segunda a sábado, no horário de Brasília
+                spec('TZ=America/Sao_Paulo\n0 6-18 * * 1-6')
+              }
+            }
+          }
+        }
+        definition {
+          cps {
+            script(new File('/usr/share/jenkins/Jenkinsfile').getText('UTF-8'))
+            sandbox()
+          }
+        }
+      }

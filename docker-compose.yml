@@ -37,6 +37,53 @@ services:
       timeout: 5s
       retries: 12
 
+  # Orquestração: Jenkins com o Hop e o dbt, que roda o pipeline completo definido no Jenkinsfile
+  jenkins:
+    build:
+      context: .
+      dockerfile: docker/jenkins/Dockerfile
+    depends_on:
+      northwind:
+        condition: service_healthy
+      dw:
+        condition: service_healthy
+    environment:
+      TZ: America/Sao_Paulo
+      JENKINS_ADMIN_USER: ${JENKINS_ADMIN_USER}
+      JENKINS_ADMIN_PASSWORD: ${JENKINS_ADMIN_PASSWORD}
+      JENKINS_PORT: ${JENKINS_PORT}
+      # Hop: as conexões leem as variáveis v_* do ambiente do contêiner, com os bancos pela rede interna do compose
+      HOP_IMPORT_ENVIRONMENT_VARIABLES: "Y"
+      v_northwind_host: northwind
+      v_northwind_port: "5432"
+      v_northwind_database: ${NORTHWIND_DB}
+      v_northwind_user: ${NORTHWIND_USER}
+      v_northwind_password: ${NORTHWIND_PASSWORD}
+      v_dw_host: dw
+      v_dw_port: "5432"
+      v_dw_database: ${DW_DB}
+      v_dw_user: ${DW_USER}
+      v_dw_password: ${DW_PASSWORD}
+      # dbt: o profiles.yml lê a conexão com o DW destas variáveis
+      DW_HOST: dw
+      DW_PORT: "5432"
+      DW_DB: ${DW_DB}
+      DW_USER: ${DW_USER}
+      DW_PASSWORD: ${DW_PASSWORD}
+    ports:
+      - "127.0.0.1:${JENKINS_PORT}:8080"
+    volumes:
+      - jenkins_home:/var/jenkins_home
+      # Só o histórico do Git, em modo leitura: o Jenkins executa apenas o que foi commitado
+      - ./.git:/repo.git:ro
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS -o /dev/null http://localhost:8080/login"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 30s
+
 volumes:
   northwind_data:
   dw_data:
+  jenkins_home:
